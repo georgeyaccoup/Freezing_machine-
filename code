@@ -1,0 +1,74 @@
+#include "main.h"
+#include "lcd.h"   // Custom LCD library (HD44780 or I2C LCD)
+
+#define PUMP_PIN        GPIO_PIN_0
+#define PUMP_PORT       GPIOA
+
+#define BUTTON_PIN      GPIO_PIN_1
+#define BUTTON_PORT     GPIOA
+
+uint8_t pump_state = 0;   // 0 = OFF, 1 = ON
+
+void SystemClock_Config(void);
+static void MX_GPIO_Init(void);
+
+int main(void)
+{
+    HAL_Init();
+    SystemClock_Config();
+    MX_GPIO_Init();
+    LCD_Init();
+
+    LCD_Clear();
+    LCD_SetCursor(0,0);
+    LCD_Print("Pump Control");
+
+    while (1)
+    {
+        // Check button press
+        if (HAL_GPIO_ReadPin(BUTTON_PORT, BUTTON_PIN) == GPIO_PIN_SET)
+        {
+            HAL_Delay(200); // Debounce delay
+            pump_state = !pump_state; // Toggle state
+
+            if (pump_state)
+            {
+                HAL_GPIO_WritePin(PUMP_PORT, PUMP_PIN, GPIO_PIN_SET); // Pump ON
+                LCD_Clear();
+                LCD_SetCursor(0,0);
+                LCD_Print("Pump State:");
+                LCD_SetCursor(0,1);
+                LCD_Print(" ON ");
+            }
+            else
+            {
+                HAL_GPIO_WritePin(PUMP_PORT, PUMP_PIN, GPIO_PIN_RESET); // Pump OFF
+                LCD_Clear();
+                LCD_SetCursor(0,0);
+                LCD_Print("Pump State:");
+                LCD_SetCursor(0,1);
+                LCD_Print(" OFF ");
+            }
+            HAL_Delay(1000); // Wait for release
+        }
+    }
+}
+
+static void MX_GPIO_Init(void)
+{
+    GPIO_InitTypeDef GPIO_InitStruct = {0};
+
+    __HAL_RCC_GPIOA_CLK_ENABLE();
+
+    // Pump pin as output
+    GPIO_InitStruct.Pin = PUMP_PIN;
+    GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+    GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
+    HAL_GPIO_Init(PUMP_PORT, &GPIO_InitStruct);
+
+    // Button pin as input (Pull-down)
+    GPIO_InitStruct.Pin = BUTTON_PIN;
+    GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+    GPIO_InitStruct.Pull = GPIO_PULLDOWN;
+    HAL_GPIO_Init(BUTTON_PORT, &GPIO_InitStruct);
+}
